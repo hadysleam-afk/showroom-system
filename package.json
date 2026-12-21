@@ -1,0 +1,12 @@
+{
+  "name": "showroom-system",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev:db": "node scripts/dev-db.mjs",
+    "build": "npm run build -w apps/web && npm run build -w apps/admin && npm run build -w apps/api",
+    "start": "node apps/api/dist/index.js",
+    "seed": "npm run seed -w apps/api",
+    "test": "npm run test -w apps/api"
+  }
+}

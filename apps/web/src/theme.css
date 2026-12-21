@@ -1,0 +1,18 @@
+:root {
+  --c-bg: 8 14 24;
+  --c-surface: 14 22 34;
+  --c-surface-2: 19 28 42;
+  --c-line: 255 255 255;
+  --c-ink: 245 247 250;
+  --c-muted: 154 167 184;
+  --c-accent: 201 162 39;
+  --c-accent-soft: 233 205 138;
+  --c-success: 34 197 94;
+  --c-warning: 245 158 11;
+  --c-danger: 239 68 68;
+  --font-ui: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-display: 'Almarai', 'Cairo', system-ui, sans-serif;
+  --font-latin: 'Cormorant Garamond', Georgia, serif;
+  --radius: 16px;
+  --shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.85);
+}

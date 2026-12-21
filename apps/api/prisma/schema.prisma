@@ -1,0 +1,417 @@
+// Car Dealership Management System — database schema
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- enums
+
+enum VehicleStatus {
+  AVAILABLE
+  RESERVED
+  SOLD
+  UNAVAILABLE
+}
+
+enum Transmission {
+  MANUAL
+  AUTOMATIC
+  CVT
+  DUAL_CLUTCH
+}
+
+enum FuelType {
+  PETROL
+  DIESEL
+  HYBRID
+  ELECTRIC
+  LPG
+  NATURAL_GAS
+}
+
+enum BodyType {
+  SEDAN
+  SUV
+  HATCHBACK
+  PICKUP
+  COUPE
+  VAN
+  MICROBUS
+  WAGON
+  CONVERTIBLE
+}
+
+enum ConditionGrade {
+  EXCELLENT
+  VERY_GOOD
+  GOOD
+  FAIR
+  NEEDS_WORK
+}
+
+enum PaintCondition {
+  ORIGINAL
+  PARTIAL_REPAINT
+  FULL_REPAINT
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CHEQUE
+  INSTALLMENTS
+  OTHER
+}
+
+enum TransactionType {
+  PURCHASE
+  SALE
+  VEHICLE_EXPENSE
+  GENERAL_EXPENSE
+  CUSTOMER_PAYMENT
+  SELLER_PAYMENT
+}
+
+enum TransactionDirection {
+  IN
+  OUT
+}
+
+enum InquiryStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+enum ExpenseCategory {
+  TRANSPORT
+  MAINTENANCE
+  PREPARATION
+  INSPECTION
+  DOCUMENTATION
+  OTHER
+}
+
+// ---------------------------------------------------------------- owner & auth
+
+model Owner {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  lastLoginAt  DateTime?
+  failedLogins Int       @default(0)
+  lockedUntil  DateTime?
+  sessions     Session[]
+  audits       AuditLog[]
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  ownerId    String
+  owner      Owner    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  csrfToken  String
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+  lastSeenAt DateTime @default(now())
+
+  @@index([ownerId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  ownerId   String
+  tokenHash String    @unique
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  usedAt    DateTime?
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  ownerId   String?
+  owner     Owner?   @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  meta      Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+}
+
+// ---------------------------------------------------------------- inventory
+
+model Vehicle {
+  id               String        @id @default(cuid())
+  ref              String        @unique
+  slug             String        @unique
+  brand            String
+  brandEn          String
+  model            String
+  modelEn          String
+  trim             String?
+  year             Int
+  countryOfOrigin  String?
+  exteriorColor    String
+  exteriorColorEn  String?
+  colorCode        String?
+  bodyType         BodyType
+  mileage          Int
+  transmission     Transmission
+  fuelType         FuelType
+  previousOwners   Int           @default(1)
+  engineNotes      String?
+  gearboxNotes     String?
+
+  condition        ConditionGrade
+  paintCondition   PaintCondition
+  repaintedParts   String?
+  replacedParts    String?
+  accidentHistory  String?
+  maintenanceNotes String?
+  inspectionNotes  String?
+
+  purchasePrice    Decimal       @db.Decimal(14, 2)
+  purchaseDate     DateTime?
+  sellingPrice     Decimal?      @db.Decimal(14, 2)
+  status           VehicleStatus @default(AVAILABLE)
+  acquisitionSource String?
+  internalNotes    String?
+  isFeatured       Boolean       @default(false)
+  isPublic         Boolean       @default(true)
+
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  deletedAt        DateTime?
+
+  images        VehicleImage[]
+  statusHistory VehicleStatusHistory[]
+  expenses      VehicleExpense[]
+  purchase      Purchase?
+  sale          Sale?
+  transactions  FinancialTransaction[]
+  inquiries     ContactInquiry[]
+
+  @@index([status, isPublic])
+  @@index([brand, model])
+  @@index([year])
+  @@index([sellingPrice])
+  @@index([mileage])
+  @@index([createdAt])
+  @@index([isFeatured])
+  @@index([bodyType])
+}
+
+model VehicleImage {
+  id        String   @id @default(cuid())
+  vehicleId String
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  url       String
+  alt       String?
+  position  Int      @default(0)
+  isMain    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([vehicleId, position])
+}
+
+model VehicleStatusHistory {
+  id         String        @id @default(cuid())
+  vehicleId  String
+  vehicle    Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  fromStatus VehicleStatus?
+  toStatus   VehicleStatus
+  reason     String?
+  changedBy  String?
+  createdAt  DateTime      @default(now())
+
+  @@index([vehicleId, createdAt])
+}
+
+model VehicleExpense {
+  id          String          @id @default(cuid())
+  vehicleId   String
+  vehicle     Vehicle         @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  category    ExpenseCategory
+  amount      Decimal         @db.Decimal(14, 2)
+  date        DateTime
+  description String?
+  createdAt   DateTime        @default(now())
+
+  @@index([vehicleId])
+  @@index([date])
+}
+
+// ---------------------------------------------------------------- customers & sellers
+
+model Customer {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String   @unique
+  email     String?
+  address   String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  sales     Sale[]
+
+  @@index([name])
+}
+
+model Seller {
+  id        String    @id @default(cuid())
+  name      String
+  phone     String?
+  notes     String?
+  createdAt DateTime  @default(now())
+  purchases Purchase[]
+
+  @@index([name])
+}
+
+// ---------------------------------------------------------------- purchases & sales
+
+model Purchase {
+  id             String          @id @default(cuid())
+  number         String          @unique
+  vehicleId      String          @unique
+  vehicle        Vehicle         @relation(fields: [vehicleId], references: [id])
+  sellerId       String?
+  seller         Seller?         @relation(fields: [sellerId], references: [id])
+  sellerName     String
+  sellerPhone    String?
+  date           DateTime
+  price          Decimal         @db.Decimal(14, 2)
+  paymentMethod  PaymentMethod   @default(CASH)
+  amountPaid     Decimal         @db.Decimal(14, 2)
+  remainingAmount Decimal        @db.Decimal(14, 2)
+  extraExpenses  Decimal         @default(0) @db.Decimal(14, 2)
+  documents      String?
+  notes          String?
+  createdAt      DateTime        @default(now())
+
+  payments     Payment[]
+  transactions FinancialTransaction[]
+
+  @@index([date])
+}
+
+model Sale {
+  id              String        @id @default(cuid())
+  number          String        @unique
+  vehicleId       String        @unique
+  vehicle         Vehicle       @relation(fields: [vehicleId], references: [id])
+  customerId      String
+  customer        Customer      @relation(fields: [customerId], references: [id])
+  date            DateTime
+  price           Decimal       @db.Decimal(14, 2)
+  paymentMethod   PaymentMethod @default(CASH)
+  amountReceived  Decimal       @db.Decimal(14, 2)
+  remainingAmount Decimal       @db.Decimal(14, 2)
+  notes           String?
+  createdAt       DateTime      @default(now())
+
+  payments     Payment[]
+  transactions FinancialTransaction[]
+
+  @@index([date])
+  @@index([customerId])
+}
+
+model Payment {
+  id         String        @id @default(cuid())
+  saleId     String?
+  sale       Sale?         @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  purchaseId String?
+  purchase   Purchase?     @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  amount     Decimal       @db.Decimal(14, 2)
+  date       DateTime
+  method     PaymentMethod @default(CASH)
+  notes      String?
+  createdAt  DateTime      @default(now())
+
+  @@index([saleId])
+  @@index([purchaseId])
+}
+
+model FinancialTransaction {
+  id          String               @id @default(cuid())
+  ref         String               @unique
+  type        TransactionType
+  direction   TransactionDirection
+  amount      Decimal              @db.Decimal(14, 2)
+  date        DateTime
+  method      PaymentMethod        @default(CASH)
+  description String?
+  party       String?
+  vehicleId   String?
+  vehicle     Vehicle?             @relation(fields: [vehicleId], references: [id])
+  saleId      String?
+  sale        Sale?                @relation(fields: [saleId], references: [id])
+  purchaseId  String?
+  purchase    Purchase?            @relation(fields: [purchaseId], references: [id])
+  createdAt   DateTime             @default(now())
+
+  @@index([date])
+  @@index([type])
+  @@index([vehicleId])
+}
+
+model GeneralExpense {
+  id          String          @id @default(cuid())
+  category    ExpenseCategory
+  amount      Decimal         @db.Decimal(14, 2)
+  date        DateTime
+  description String
+  createdAt   DateTime        @default(now())
+
+  @@index([date])
+}
+
+// ---------------------------------------------------------------- public site
+
+model ContactInquiry {
+  id        String        @id @default(cuid())
+  name      String
+  phone     String
+  email     String?
+  message   String
+  vehicleId String?
+  vehicle   Vehicle?      @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  status    InquiryStatus @default(NEW)
+  source    String        @default("website")
+  createdAt DateTime      @default(now())
+
+  @@index([status, createdAt])
+}
+
+model DealershipSettings {
+  id           String   @id @default("main")
+  name         String   @default("معرض هادي سليم")
+  tagline      String   @default("سيارات مختارة بعناية")
+  about        String   @default("")
+  phone        String   @default("")
+  whatsapp     String   @default("")
+  address      String   @default("")
+  workingHours String   @default("")
+  mapsUrl      String   @default("")
+  facebook     String   @default("")
+  instagram    String   @default("")
+  tiktok       String   @default("")
+  youtube      String   @default("")
+  demoMode     Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+}
