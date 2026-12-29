@@ -123,7 +123,10 @@ async function main() {
   });
 
   const ownerEmail = process.env.OWNER_EMAIL || 'owner@showroom.local';
-  const ownerPassword = process.env.OWNER_PASSWORD || 'Showroom@2026';
+  const ownerPassword = process.env.OWNER_PASSWORD;
+  if (!ownerPassword) {
+    throw new Error('OWNER_PASSWORD is required to seed the owner account — there is no default.');
+  }
   const passwordHash = await hashPassword(ownerPassword);
   await prisma.owner.upsert({
     where: { email: ownerEmail },
