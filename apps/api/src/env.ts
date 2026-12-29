@@ -44,6 +44,8 @@ export const env = {
   trustProxy: process.env.TRUST_PROXY === '1' || isProd,
   ownerEmail: process.env.OWNER_EMAIL || 'owner@showroom.local',
   ownerName: process.env.OWNER_NAME || 'هادي سليم',
-  ownerPassword: process.env.OWNER_PASSWORD || 'Showroom@2026',
+  /* No default owner password: a password written in this repository is a password anyone
+     can read. The seed refuses to create the owner account without OWNER_PASSWORD. */
+  ownerPassword: process.env.OWNER_PASSWORD || '',
   seedDemoData: process.env.SEED_DEMO_DATA !== '0',
 };
