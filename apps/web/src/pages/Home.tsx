@@ -21,7 +21,25 @@ export default function Home() {
   const navigate = useNavigate();
   const [q, setQ] = useState({ term: '', brand: '', year: '', priceMax: '' });
 
-  useEffect(() => { api.home().then(setData).catch((e) => setError(e.message)); }, []);
+  useEffect(() => {
+    let alive = true;
+    const load = async (attempt = 0): Promise<void> => {
+      try {
+        const home = await api.home();
+        if (alive) setData(home);
+      } catch (e) {
+        if (!alive) return;
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+          if (alive) await load(attempt + 1);
+          return;
+        }
+        setError((e as Error).message);
+      }
+    };
+    void load();
+    return () => { alive = false; };
+  }, []);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,9 +83,9 @@ export default function Home() {
               )}
             </div>
             <div className="mt-12 flex flex-wrap items-center gap-x-10 gap-y-5">
-              <Stat value={`+${num(data?.stats.available ?? 0)}`} label="سيارة متاحة" />
-              <Stat value={`${data?.stats.brands ?? 0}`} label="ماركة" />
-              <Stat value={`+${num(data?.stats.sold ?? 0)}`} label="عميل اشترى" />
+              <Stat value={data ? `+${num(data.stats.available)}` : '—'} label="سيارة متاحة" />
+              <Stat value={data ? num(data.stats.brands) : '—'} label="ماركة" />
+              <Stat value={data ? `+${num(data.stats.sold)}` : '—'} label="عميل اشترى" />
             </div>
           </div>
           <div className="hidden lg:block" />

@@ -36,6 +36,9 @@ router.get(
 router.get(
   '/home',
   asyncHandler(async (_req, res) => {
+    // Public, anonymous payload: let the CDN serve it briefly so the counters
+    // paint immediately instead of waiting on a cold function + database.
+    res.set('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
     const [settings, availableCount, featured, recent, brands, soldCount, totalCount] = await Promise.all([
       publicSettings(),
       prisma.vehicle.count({ where: PUBLIC_WHERE }),

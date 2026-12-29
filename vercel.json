@@ -1,0 +1,17 @@
+{
+  "installCommand": "bash scripts/vercel-install.sh",
+  "buildCommand": "bash scripts/vercel-build.sh",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
+  ],
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 30,
+      "includeFiles": "{apps/web/dist/**,apps/admin/dist/**,apps/api/node_modules/.prisma/client/**}"
+    }
+  },
+  "outputDirectory": "apps/web/dist"
+}
